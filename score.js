@@ -104,13 +104,35 @@ const Score = (() => {
 
   // Barème : un cercle ou un carré doit rapporter peu, un tracé fidèle presque 100.
   const scale = (v, zero, full) => Math.max(0, Math.min(1, (v - zero) / (full - zero)));
-  function points(m) {
-    return 100 * (0.3 * scale(m.iou, 0.68, 0.97)
-      + 0.45 * scale(m.gap, 0.075, 0.008)
-      + 0.25 * scale(m.worst, 0.19, 0.025));
+  // [valeur qui rapporte 0, valeur qui rapporte le maximum] pour chaque critère.
+  const LEVELS = {
+    hard: { iou: [0.68, 0.97], gap: [0.075, 0.008], worst: [0.19, 0.025] },
+    easy: { iou: [0.68, 0.94], gap: [0.085, 0.015], worst: [0.22, 0.045] },
+  };
+  function points(m, level) {
+    const L = LEVELS[level];
+    return 100 * (0.3 * scale(m.iou, ...L.iou)
+      + 0.45 * scale(m.gap, ...L.gap)
+      + 0.25 * scale(m.worst, ...L.worst));
   }
 
-  function evaluate(strokes, reference) {
+  // Simplifie un contour (Douglas-Peucker) : ne garde que les points qui comptent.
+  function simplify(p, tolerance) {
+    const cut = q => {
+      let far = 0, index = 0;
+      for (let i = 1; i < q.length - 1; i++) {
+        const d = distances([q[i]], [q[0], q[q.length - 1]])[0];
+        if (d > far) { far = d; index = i; }
+      }
+      return far > tolerance ? cut(q.slice(0, index + 1)).slice(0, -1).concat(cut(q.slice(index))) : [q[0], q[q.length - 1]];
+    };
+    // Le contour est fermé : on le coupe au point le plus éloigné du premier.
+    let half = 0;
+    p.forEach((q, i) => { if (dist(q, p[0]) > dist(p[half], p[0])) half = i; });
+    return cut(p.slice(0, half + 1)).slice(0, -1).concat(cut(p.slice(half).concat([p[0]])).slice(0, -1));
+  }
+
+  function evaluate(strokes, reference, level = 'hard') {
     const chain = joinStrokes(strokes);
     if (chain.length < 3) return null;
     const drawnN = normalize(chain);
@@ -140,9 +162,9 @@ const Score = (() => {
     const [tx, ty, s] = best.t;
     const overlay = refN.pts.map(([x, y]) => [
       (x - tx) / s / drawnN.k + drawnN.cx, (y - ty) / s / drawnN.k + drawnN.cy]);
-    return { score: Math.round(points(best.m)), metrics: best.m, overlay, chain };
+    return { score: Math.round(points(best.m, level)), metrics: best.m, overlay, chain };
   }
 
-  return { evaluate, joinStrokes };
+  return { evaluate, joinStrokes, simplify };
 })();
 if (typeof module !== "undefined") module.exports = Score;

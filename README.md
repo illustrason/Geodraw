@@ -1,6 +1,6 @@
 # Geodraw
 
-Petit jeu pour téléphone : dessine la France de tête et obtiens une note sur 100.
+Petit jeu pour téléphone : dessine la France de tête et obtiens une note sur 100. Deux niveaux : facile (forme très simplifiée) et difficile.
 
 Page statique, sans serveur ni installation.
 

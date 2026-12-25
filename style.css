@@ -24,7 +24,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 .legend span::before { content: ""; display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .legend .you::before { background: #6b93ff; }
 .legend .real::before { background: var(--real); }
-nav { display: flex; gap: 8px; }
+nav, #levels { display: flex; gap: 8px; }
+#levels button { min-height: 40px; }
+#levels button[aria-pressed="true"] { background: var(--paper); border-color: var(--paper); color: var(--ink); }
 button {
   flex: 1; min-height: 52px; font: 600 1rem system-ui, sans-serif; border-radius: 12px;
   border: 1px solid #ffffff40; background: transparent; color: var(--paper); touch-action: manipulation;

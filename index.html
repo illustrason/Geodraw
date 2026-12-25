@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14213d">
   <title>Geodraw — Dessine la France</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <main>
@@ -13,6 +13,10 @@
       <h1>Dessine la <span>France</span></h1>
       <p id="hint">De tête, la métropole sans la Corse. Plusieurs traits possibles.</p>
     </header>
+    <div id="levels" role="group" aria-label="Difficulté">
+      <button data-level="easy">Facile</button>
+      <button data-level="hard">Difficile</button>
+    </div>
     <div id="board">
       <canvas id="canvas" aria-label="Zone de dessin"></canvas>
       <div id="north" aria-hidden="true">N ↑</div>
@@ -20,7 +24,7 @@
     <div id="result" hidden aria-live="polite">
       <p id="score"></p>
       <p id="comment"></p>
-      <p class="legend"><span class="you">Ton tracé</span><span class="real">La vraie France</span></p>
+      <p class="legend"><span class="you">Ton tracé</span><span class="real" id="reallabel">La vraie France</span></p>
     </div>
     <nav id="tools">
       <button id="undo">Annuler</button>
@@ -31,8 +35,8 @@
       <button id="replay" class="primary">Rejouer</button>
     </nav>
   </main>
-  <script src="france.js"></script>
-  <script src="score.js"></script>
-  <script src="game.js"></script>
+  <script src="france.js?v=2"></script>
+  <script src="score.js?v=2"></script>
+  <script src="game.js?v=2"></script>
 </body>
 </html>

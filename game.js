@@ -7,6 +7,19 @@ let current = null;    // trait en cours
 let pointer = null;    // doigt suivi (les autres sont ignorés)
 let result = null;
 
+const SIMPLE = Score.simplify(FRANCE, 45); // modèle du niveau facile
+let level = 'easy';
+try { if (localStorage.getItem('geodraw-level') === 'hard') level = 'hard'; } catch {}
+
+function setLevel(value) {
+  level = value;
+  try { localStorage.setItem('geodraw-level', level); } catch {}
+  document.querySelectorAll('#levels button').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.level === level));
+}
+document.querySelectorAll('#levels button').forEach(b => b.onclick = () => setLevel(b.dataset.level));
+setLevel(level);
+
 function resize() {
   const r = canvas.getBoundingClientRect(), d = window.devicePixelRatio || 1;
   canvas.width = Math.round(r.width * d);
@@ -90,18 +103,19 @@ function comment(score) {
 $('undo').onclick = () => { strokes.pop(); update(); };
 $('clear').onclick = () => { strokes = []; update(); };
 $('validate').onclick = () => {
-  result = Score.evaluate(strokes, FRANCE);
+  result = Score.evaluate(strokes, level === 'easy' ? SIMPLE : FRANCE, level);
   if (!result) { $('hint').textContent = 'Dessine le tour complet du pays avant de valider.'; return; }
   $('score').textContent = result.score + ' / 100';
   $('comment').textContent = comment(result.score);
+  $('reallabel').textContent = level === 'easy' ? 'La France simplifiée' : 'La vraie France';
   $('result').hidden = $('again').hidden = false;
-  $('tools').hidden = $('hint').hidden = $('north').hidden = true;
+  $('tools').hidden = $('hint').hidden = $('north').hidden = $('levels').hidden = true;
   resize();
 };
 $('replay').onclick = () => {
   strokes = []; result = null;
   $('result').hidden = $('again').hidden = true;
-  $('tools').hidden = $('hint').hidden = $('north').hidden = false;
+  $('tools').hidden = $('hint').hidden = $('north').hidden = $('levels').hidden = false;
   $('hint').textContent = 'De tête, la métropole sans la Corse. Plusieurs traits possibles.';
   resize(); update();
 };
