@@ -7,7 +7,6 @@ let current = null;    // trait en cours
 let pointer = null;    // doigt suivi (les autres sont ignorés)
 let result = null;
 
-const SIMPLE = Score.simplify(FRANCE, 45); // modèle du niveau facile
 let level = 'easy';
 try { if (localStorage.getItem('geodraw-level') === 'hard') level = 'hard'; } catch {}
 
@@ -19,6 +18,33 @@ function setLevel(value) {
 }
 document.querySelectorAll('#levels button').forEach(b => b.onclick = () => setLevel(b.dataset.level));
 setLevel(level);
+
+let country = COUNTRIES.find(c => c.name === 'France');
+try {
+  const saved = COUNTRIES.find(c => c.name === localStorage.getItem('geodraw-country'));
+  if (saved) country = saved;
+} catch {}
+
+COUNTRIES.forEach(c => $('country').add(new Option(c.name, c.name)));
+
+function intro() {
+  return 'De tête. ' + (country.note ? country.note + ' ' : '') + 'Plusieurs traits possibles.';
+}
+
+function setCountry(name) {
+  country = COUNTRIES.find(c => c.name === name);
+  try { localStorage.setItem('geodraw-country', name); } catch {}
+  $('country').value = name;
+  $('title').textContent = country.the;
+  strokes = [];
+  $('hint').textContent = intro();
+  update();
+}
+$('country').onchange = () => setCountry($('country').value);
+$('random').onclick = () => {
+  const others = COUNTRIES.filter(c => c !== country);
+  setCountry(others[Math.floor(Math.random() * others.length)].name);
+};
 
 function resize() {
   const r = canvas.getBoundingClientRect(), d = window.devicePixelRatio || 1;
@@ -95,7 +121,7 @@ canvas.addEventListener('pointercancel', end);
 function comment(score) {
   if (score >= 90) return 'Incroyable, tu es cartographe ?';
   if (score >= 75) return 'Très ressemblant !';
-  if (score >= 55) return 'On reconnaît bien la France.';
+  if (score >= 55) return 'On reconnaît bien le pays.';
   if (score >= 30) return 'Il y a de l’idée…';
   return 'Hmm, c’est un autre pays ?';
 }
@@ -103,22 +129,22 @@ function comment(score) {
 $('undo').onclick = () => { strokes.pop(); update(); };
 $('clear').onclick = () => { strokes = []; update(); };
 $('validate').onclick = () => {
-  result = Score.evaluate(strokes, level === 'easy' ? SIMPLE : FRANCE, level);
+  result = Score.evaluate(strokes, level === 'easy' ? Score.easy(country.pts) : country.pts, level);
   if (!result) { $('hint').textContent = 'Dessine le tour complet du pays avant de valider.'; return; }
   $('score').textContent = result.score + ' / 100';
   $('comment').textContent = comment(result.score);
-  $('reallabel').textContent = level === 'easy' ? 'La France simplifiée' : 'La vraie France';
+  $('reallabel').textContent = level === 'easy' ? 'Contour simplifié' : 'Le vrai contour';
   $('result').hidden = $('again').hidden = false;
-  $('tools').hidden = $('hint').hidden = $('north').hidden = $('levels').hidden = true;
+  $('tools').hidden = $('hint').hidden = $('north').hidden = $('levels').hidden = $('picker').hidden = true;
   resize();
 };
 $('replay').onclick = () => {
   strokes = []; result = null;
   $('result').hidden = $('again').hidden = true;
-  $('tools').hidden = $('hint').hidden = $('north').hidden = $('levels').hidden = false;
-  $('hint').textContent = 'De tête, la métropole sans la Corse. Plusieurs traits possibles.';
+  $('tools').hidden = $('hint').hidden = $('north').hidden = $('levels').hidden = $('picker').hidden = false;
+  $('hint').textContent = intro();
   resize(); update();
 };
 
 new ResizeObserver(resize).observe(canvas);
-update();
+setCountry(country.name);

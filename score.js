@@ -1,7 +1,7 @@
 // Calcul du score : on ne compare que la forme (ni la taille, ni la position à l'écran).
 const Score = (() => {
   const N = 240;     // points répartis le long de chaque contour
-  const GRID = 110;  // finesse de la grille pour comparer les surfaces
+  const GRID = 160;  // finesse de la grille pour comparer les surfaces
 
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -74,8 +74,8 @@ const Score = (() => {
   }
 
   // Remplit la forme sur une grille (balayage ligne par ligne).
-  function raster(p) {
-    const half = 1.1, cell = 2 * half / GRID, g = new Uint8Array(GRID * GRID);
+  function raster(p, half) {
+    const cell = 2 * half / GRID, g = new Uint8Array(GRID * GRID);
     for (let row = 0; row < GRID; row++) {
       const y = -half + (row + 0.5) * cell, xs = [];
       for (let i = 0; i < p.length; i++) {
@@ -92,8 +92,8 @@ const Score = (() => {
     return g;
   }
 
-  function metrics(drawn, ref, refGrid) {
-    const g = raster(drawn);
+  function metrics(drawn, ref, refGrid, half) {
+    const g = raster(drawn, half);
     let inter = 0, union = 0;
     for (let i = 0; i < g.length; i++) { inter += g[i] & refGrid[i]; union += g[i] | refGrid[i]; }
     const a = distances(drawn, ref), b = distances(ref, drawn);
@@ -132,20 +132,10 @@ const Score = (() => {
     return cut(p.slice(0, half + 1)).slice(0, -1).concat(cut(p.slice(half).concat([p[0]])).slice(0, -1));
   }
 
-  function evaluate(strokes, reference, level = 'hard') {
-    const chain = joinStrokes(strokes);
-    if (chain.length < 3) return null;
-    const drawnN = normalize(chain);
-    const xs = chain.map(p => p[0]), ys = chain.map(p => p[1]);
-    const box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
-    if (!box || drawnN.area < 0.08 * box) return null; // un simple trait n'est pas un pays
-    const refN = normalize(reference);
-    const ref = resample(refN.pts, N), refGrid = raster(refN.pts);
-    const base = resample(drawnN.pts, N);
+  // Superpose au mieux un contour normalisé sur le modèle (position et taille).
+  function align(base, ref, refGrid, half) {
     const place = ([x, y, s]) => base.map(p => [p[0] * s + x, p[1] * s + y]);
-    const fit = t => { const m = metrics(place(t), ref, refGrid); return { t, m, v: m.iou - 2 * m.gap - 0.5 * m.worst }; };
-
-    // Ajuste finement la position et la taille pour superposer au mieux.
+    const fit = t => { const m = metrics(place(t), ref, refGrid, half); return { t, m, v: m.iou - 2 * m.gap - 0.5 * m.worst }; };
     let best = fit([0, 0, 1]);
     for (const step of [0.08, 0.04, 0.02, 0.01, 0.005]) {
       for (let moved = true, n = 0; moved && n < 8; n++) {
@@ -157,14 +147,56 @@ const Score = (() => {
         }
       }
     }
+    return best;
+  }
+
+  // Certains pays ressemblent à un rond : on retire cet avantage pour qu'un cercle rapporte peu partout.
+  const CIRCLE = 15;
+  const circles = new Map();
+  function circleScore(reference, level, ref, refGrid, half) {
+    const key = level + reference.length + ':' + reference.slice(0, 8).join();
+    if (!circles.has(key)) {
+      const r = 1 / Math.sqrt(Math.PI);
+      const round = Array.from({ length: N }, (_, i) => [r * Math.cos(i * 2 * Math.PI / N), r * Math.sin(i * 2 * Math.PI / N)]);
+      circles.set(key, points(align(round, ref, refGrid, half).m, level));
+    }
+    return circles.get(key);
+  }
+
+  function evaluate(strokes, reference, level = 'hard') {
+    const chain = joinStrokes(strokes);
+    if (chain.length < 3) return null;
+    const drawnN = normalize(chain);
+    const xs = chain.map(p => p[0]), ys = chain.map(p => p[1]);
+    const box = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+    if (!box || drawnN.area < 0.08 * box) return null; // un simple trait n'est pas un pays
+    const refN = normalize(reference);
+    // La grille suit l'étendue du pays (la Norvège est très allongée).
+    const half = Math.max(1.1, 0.2 + Math.max(...refN.pts.flat().map(Math.abs)));
+    const ref = resample(refN.pts, N), refGrid = raster(ref, half);
+    const best = align(resample(drawnN.pts, N), ref, refGrid, half);
+    let score = points(best.m, level);
+    const c = circleScore(reference, level, ref, refGrid, half);
+    if (c > CIRCLE) score = score <= c ? score * CIRCLE / c : CIRCLE + (score - c) * (100 - CIRCLE) / (100 - c);
 
     // Replace la vraie frontière dans le repère de l'écran, par-dessus le dessin.
     const [tx, ty, s] = best.t;
     const overlay = refN.pts.map(([x, y]) => [
       (x - tx) / s / drawnN.k + drawnN.cx, (y - ty) / s / drawnN.k + drawnN.cy]);
-    return { score: Math.round(points(best.m, level)), metrics: best.m, overlay, chain };
+    return { score: Math.round(score), metrics: best.m, overlay, chain };
   }
 
-  return { evaluate, joinStrokes, simplify };
+  // Version simplifiée d'environ "max" points, pour le niveau facile.
+  function easy(p, max = 20) {
+    let low = 0, high = 300;
+    if (p.length <= max) return p;
+    for (let i = 0; i < 20; i++) {
+      const mid = (low + high) / 2;
+      if (simplify(p, mid).length > max) low = mid; else high = mid;
+    }
+    return simplify(p, high);
+  }
+
+  return { evaluate, joinStrokes, simplify, easy };
 })();
 if (typeof module !== "undefined") module.exports = Score;
