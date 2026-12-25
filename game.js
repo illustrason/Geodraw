@@ -25,7 +25,13 @@ try {
   if (saved) country = saved;
 } catch {}
 
-COUNTRIES.forEach(c => $('country').add(new Option(c.name, c.name)));
+// Liste rangée par difficulté du pays (1 à 5), puis par ordre alphabétique.
+['Très facile', 'Facile', 'Moyen', 'Difficile', 'Expert'].forEach((label, i) => {
+  const group = document.createElement('optgroup');
+  group.label = (i + 1) + ' · ' + label;
+  COUNTRIES.filter(c => c.rank === i + 1).forEach(c => group.append(new Option(c.rank + ' · ' + c.name, c.name)));
+  $('country').append(group);
+});
 
 function intro() {
   return 'De tête. ' + (country.note ? country.note + ' ' : '') + 'Plusieurs traits possibles.';
